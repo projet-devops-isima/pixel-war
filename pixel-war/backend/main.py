@@ -5,6 +5,7 @@ import json
 from prometheus_client import Counter, generate_latest
 from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
+import os
 
 app = FastAPI()
 
@@ -16,7 +17,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-r = redis.Redis(host="localhost", port=6379, decode_responses=True)
+redis_host = os.getenv("REDIS_HOST", "localhost")
+r = redis.Redis(host=redis_host, port=6379, decode_responses=True)
 
 pixel_updates = Counter("pixel_updates_total", "Nombre total de pixels modifiés")
 
