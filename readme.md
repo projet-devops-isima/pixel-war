@@ -20,33 +20,6 @@ L’infrastructure et le déploiement utilisent :
 - Prometheus + Grafana pour l’observabilité
 - GitHub Actions pour la CI/CD
 
-pixel-war/
-│
-├── backend/
-│   ├── main.py
-│   ├── requirements.txt
-│   └── Dockerfile
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── Dockerfile
-│
-├── infra/
-│   ├── terraform/
-│   └── ansible/
-│
-├── k8s/
-│   ├── backend-deployment.yaml
-│   ├── frontend-deployment.yaml
-│   ├── redis-statefulset.yaml
-│   ├── services.yaml
-│   └── ingress.yaml
-│
-├── .github/workflows/
-│   └── ci-cd.yaml
-│
-└── docker-compose.yml
 
 🚀 Fonctionnalités du MVP
 Backend FastAPI
@@ -135,4 +108,5 @@ Projet réalisé par :
 - Yvan Youmbi
 - Frédéric Onana
 - Amine Rannen
+
 Dans le cadre du module DevOps – ISIMA 2026.
