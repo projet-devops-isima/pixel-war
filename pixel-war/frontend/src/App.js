@@ -14,28 +14,41 @@ const COLORS = [
 
 const GRID_SIZE = 50;
 
+// Base API: always go through nginx /api (ingress/frontend proxy)
+const API_BASE = "/api";
+
 function App() {
   const [grid, setGrid] = useState([]);
   const [selectedColor, setSelectedColor] = useState("#FF0000");
 
   const fetchGrid = async () => {
-    const res = await fetch("http://localhost:8000/grid");
-    const data = await res.json();
-    setGrid(data.grid);
+    try {
+      const res = await fetch(`${API_BASE}/grid`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setGrid(data.grid);
+    } catch (err) {
+      console.error("fetchGrid error:", err);
+    }
   };
 
   const updatePixel = async (x, y) => {
     const colorIndex = COLORS.indexOf(selectedColor);
-
-    await fetch("http://localhost:8000/pixel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        x,
-        y,
-        color: colorIndex + 1
-      })
-    });
+    try {
+      await fetch(`${API_BASE}/pixel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          x,
+          y,
+          color: colorIndex + 1
+        })
+      });
+      // Optionnel: rafraîchir localement pour réactivité
+      // fetchGrid();
+    } catch (err) {
+      console.error("updatePixel error:", err);
+    }
   };
 
   useEffect(() => {
@@ -46,7 +59,12 @@ function App() {
 
   return (
     <div className="app-container">
-
+      {/* Simple status when grid not yet loaded */}
+      {grid.length === 0 && (
+        <div style={{ position: "absolute", top: 10, left: 10, fontSize: 14, color: "#555" }}>
+          Chargement de la grille...
+        </div>
+      )}
       {/* Palette */}
       <div className="color-palette">
         {COLORS.map((color) => (
@@ -73,7 +91,8 @@ function App() {
               onClick={() => updatePixel(x, y)}
               className="pixel"
               style={{
-                backgroundColor: color === 0 ? "white" : COLORS[color - 1]
+                    // Use a light gray for empty cells so the grid is visible immediately
+                    backgroundColor: color === 0 ? "#e6e6e6" : COLORS[color - 1]
               }}
             />
           ))

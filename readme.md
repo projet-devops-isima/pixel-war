@@ -1,5 +1,5 @@
 📘 ISIMA Pixel War 2026 – Projet DevOps
-Réalisé par : Yvan Youmbi, Frédéric Onana, Amine Rannen
+Réalisé par : Yvan Youmbi, Frédéric Onana
 
 🎯 Présentation du projet
 Ce projet consiste à transformer un prototype de Pixel War en une plateforme Cloud‑Native, résiliente, automatisée et observée de bout en bout.
@@ -107,6 +107,5 @@ Pipeline complet :
 Projet réalisé par :
 - Yvan Youmbi
 - Frédéric Onana
-- Amine Rannen
 
 Dans le cadre du module DevOps – ISIMA 2026.

@@ -1,29 +1,39 @@
-version: "3.9"
-
+version: "3.8"
 services:
   redis:
     image: redis:7
-    container_name: redis
-    ports:
-      - "6379:6379"
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
-    build: ./backend
-    container_name: backend
-    ports:
-      - "8000:8000"
+    build:
+      context: ./backend
+    image: pixelwar-backend:local
+    networks:
+      default:
+        aliases:
+          - pixelwar-backend
     environment:
       - REDIS_HOST=redis
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000" # utile pour debug local, mais frontend proxye via /api
 
   frontend:
-    build: ./frontend
-    container_name: frontend
+    build:
+      context: ./frontend
+      args:
+        - REACT_APP_API_URL=/api
+    image: pixelwar-frontend:local
     ports:
-      - "3000:80"
+      - "8080:80"
     depends_on:
       - backend
 

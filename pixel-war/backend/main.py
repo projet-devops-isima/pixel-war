@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import redis
 import json
@@ -45,6 +45,23 @@ def update_pixel(update: PixelUpdate):
     r.set("grid", json.dumps(grid))
     pixel_updates.inc()
     return {"status": "ok"}
+
+
+@app.get("/healthz")
+def healthz():
+    # Readiness: ensure Redis is reachable
+    try:
+        if not r.ping():
+            raise HTTPException(status_code=503, detail="Redis unreachable")
+    except Exception as exc:  # pragma: no cover - defensive readiness
+        raise HTTPException(status_code=503, detail=str(exc))
+    return {"status": "ok"}
+
+
+@app.get("/livez")
+def livez():
+    # Liveness: process is up
+    return {"status": "alive"}
 
 @app.get("/metrics")
 def metrics():
