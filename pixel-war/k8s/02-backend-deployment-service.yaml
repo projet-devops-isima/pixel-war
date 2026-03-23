@@ -13,25 +13,39 @@ spec:
       labels:
         app: pixelwar-backend
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: backend
-        image: youmbiyvan/pixelwar-backend:latest
+        image: pixelwar-backend:local
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8000
         env:
         - name: REDIS_HOST
           value: redis-headless
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: pixelwar-secrets
+              key: redis_password
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
         readinessProbe:
           httpGet:
-            path: /grid
+            path: /healthz
             port: 8000
           initialDelaySeconds: 5
           periodSeconds: 10
           timeoutSeconds: 2
         livenessProbe:
           httpGet:
-            path: /grid
+            path: /livez
             port: 8000
           initialDelaySeconds: 20
           periodSeconds: 20

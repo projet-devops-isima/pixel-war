@@ -18,7 +18,8 @@ app.add_middleware(
 )
 
 redis_host = os.getenv("REDIS_HOST", "localhost")
-r = redis.Redis(host=redis_host, port=6379, decode_responses=True)
+redis_password = os.getenv("REDIS_PASSWORD")
+r = redis.Redis(host=redis_host, port=6379, password=redis_password, decode_responses=True)
 
 pixel_updates = Counter("pixel_updates_total", "Nombre total de pixels modifiés")
 

@@ -22,6 +22,8 @@ COPY --from=builder /app/build /usr/share/nginx/html
 
 # copy custom nginx config (must be present in build context)
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-main.conf /etc/nginx/nginx.conf
 
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 8080
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;"]

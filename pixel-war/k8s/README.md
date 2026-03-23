@@ -14,11 +14,13 @@
 ```bash
 cd pixel-war/k8s
 kubectl apply -f 00-namespace.yaml
+kubectl apply -f 00-secrets.yaml
 kubectl apply -f 01-redis-headless.yaml
 kubectl apply -f 01-redis-statefulset.yaml
 kubectl apply -f 02-backend-deployment-service.yaml
 kubectl apply -f 03-frontend-deployment-service.yaml
 kubectl apply -f 04-ingress.yaml
+kubectl apply -f 05-networkpolicies.yaml
 ```
 
 ## Accès via ingress (port-forward)
@@ -37,24 +39,31 @@ Ouvrir dans le navigateur : `http://pixelwar.local:8090/`
 ## Nettoyage
 ```bash
 kubectl delete -f 04-ingress.yaml
+kubectl delete -f 05-networkpolicies.yaml
 kubectl delete -f 03-frontend-deployment-service.yaml
 kubectl delete -f 02-backend-deployment-service.yaml
 kubectl delete -f 01-redis-statefulset.yaml
 kubectl delete -f 01-redis-headless.yaml
+kubectl delete -f 00-secrets.yaml
 kubectl delete -f 00-namespace.yaml
 ```
 
 ## Repartir de zéro (fresh)
 ```bash
 kubectl delete -f 04-ingress.yaml
+kubectl delete -f 05-networkpolicies.yaml
 kubectl delete -f 03-frontend-deployment-service.yaml
 kubectl delete -f 02-backend-deployment-service.yaml
 kubectl delete -f 01-redis-statefulset.yaml
 kubectl delete -f 01-redis-headless.yaml
+kubectl delete -f 00-secrets.yaml
 kubectl delete -f 00-namespace.yaml
 
 # redeployer ensuite avec la section Déploiement ci-dessus
 ```
+
+## Secrets
+- Le mot de passe Redis est défini dans 00-secrets.yaml (valeur par défaut: pixelwar123). Modifie-le avant de déployer.
 
 ## Notes
 - Images utilisées par défaut : `youmbiyvan/pixelwar-frontend:latest` et `youmbiyvan/pixelwar-backend:latest` (déjà référencées dans les manifests).
