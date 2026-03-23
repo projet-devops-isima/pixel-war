@@ -1,111 +1,101 @@
 📘 ISIMA Pixel War 2026 – Projet DevOps
 Réalisé par : Yvan Youmbi, Frédéric Onana
 
-🎯 Présentation du projet
-Ce projet consiste à transformer un prototype de Pixel War en une plateforme Cloud‑Native, résiliente, automatisée et observée de bout en bout.
-L’objectif n’est pas la complexité du jeu, mais la maîtrise de la chaîne DevOps : conteneurisation, IaC, orchestration, CI/CD, sécurité et observabilité.
-Une Pixel War est une grille collaborative où chaque utilisateur peut modifier un pixel. L’état de la grille doit être partagé, persistant et accessible en temps réel.
+## Présentation
+Pixel War est une application collaborative en temps réel avec une grille partagée 50x50 :
+- Frontend React
+- Backend FastAPI
+- Redis pour la persistance
 
-🧱 Architecture générale
-L’application repose sur trois composants principaux :
-- Frontend : React, affichant une grille 50×50 et permettant de modifier un pixel.
-- Backend : FastAPI, exposant les endpoints /grid, /pixel et /metrics.
-- Base de données : Redis, stockant la grille sous forme clé‑valeur.
-L’infrastructure et le déploiement utilisent :
-- Docker pour la conteneurisation
-- Docker Compose pour l’environnement local
-- Terraform pour le provisioning
-- Ansible pour la configuration des serveurs
-- Kubernetes pour l’orchestration
-- Prometheus + Grafana pour l’observabilité
-- GitHub Actions pour la CI/CD
+Le projet est orienté DevOps : conteneurisation, orchestration Kubernetes, sécurité, CI/CD et observabilité.
 
+## Choix techniques (résumé)
+- Environnement local sans cloud provider : choix assumé pour valider toute la chaîne DevOps de manière reproductible sur machine de dev.
+- Backend en 2 pods : améliore la résilience (continuité de service si un pod tombe).
+- Redis StatefulSet + stockage persistant : l'état de la grille survit aux redémarrages.
+- Sécurité K8s : Secret, NetworkPolicies, conteneurs non-root, capabilities minimales.
+- CI/CD : lint/tests, build, scan sécurité Trivy, push images, déploiement K8s conditionnel.
 
-🚀 Fonctionnalités du MVP
-Backend FastAPI
-- GET /grid : renvoie la grille complète
-- POST /pixel : modifie un pixel
-- Connexion Redis
-- Endpoint /metrics compatible Prometheus
-- CORS activé pour le frontend
+## État actuel implémenté
+- Docker Compose local opérationnel
+- Kubernetes opérationnel (namespace, deployments, services, ingress)
+- Sécurité K8s mise en place :
+	- Secrets
+	- NetworkPolicies
+	- SecurityContext non-root
+- Observabilité : Prometheus + Grafana (dashboard Pixel War)
+- CI/CD GitHub Actions : lint/tests, build, scan Trivy, push GHCR, job de déploiement K8s test
 
-Frontend React
-- Affichage d’une grille 50×50
-- Clic sur une case → modification du pixel
-- Rafraîchissement automatique de la grille
-- Interface simple et responsive
-Redis
-- Stockage persistant de la grille
-- Format : "x:y" → couleur ou grille JSON complète
+## Démarrage rapide en local (Docker Compose)
+Depuis `pixel-war/` :
+```bash
+docker compose up --build
+```
 
-🐳 Conteneurisation Docker
-Backend
-- Multi‑stage build
-- Image légère python:3.11-slim
-- User non‑root
-- Uvicorn en production
-Frontend
-- Build React → Nginx
-- Image finale nginx:alpine
-Redis
-- Image officielle redis:7
-- Volume persistant
-
-🧪 Lancement en local (Docker Compose)
-Depuis la racine du projet :
-docker-compose up --build
-
-Services accessibles :
-- Frontend : http://localhost:3000
+Accès :
+- Frontend : http://localhost:8080
 - Backend : http://localhost:8000
-- Redis : interne au réseau Docker
 
-☸️ Déploiement Kubernetes
-Les manifests K8s incluent :
-- Deployments pour backend et frontend
-- StatefulSet pour Redis
-- Services (ClusterIP)
-- Ingress pour exposer l’application
-- PVC pour la persistance Redis
-- NetworkPolicies pour sécuriser les flux
-- Probes (liveness/readiness)
-- PodSecurityContext (user non‑root)
+## Lancer le projet sur sa machine 
+1. Local rapide : Docker Compose (commande ci-dessus).
+2. Kubernetes local (kind) : suivre [pixel-war/k8s/README.md](pixel-war/k8s/README.md).
+3. IaC (Terraform/Ansible) : suivre [pixel-war/infra/README.md](pixel-war/infra/README.md).
 
-📊 Observabilité
-Prometheus
-- Scraping du backend via /metrics
-- Metrics : nombre de pixels modifiés, latence API, etc.
-Grafana
-- Dashboard cluster
-- Dashboard application
-- Visualisation des métriques FastAPI
+## Déploiement Kubernetes (kind)
+La procédure complète (incluant tests de validation et observabilité) est documentée dans :
+- `pixel-war/k8s/README.md`
 
-🔄 CI/CD – GitHub Actions
-Pipeline complet :
-- Lint + tests
-- Build des images Docker
-- Scan de sécurité (Trivy)
-- Push vers registry
-- Déploiement automatique sur Kubernetes
+## CI/CD
+Workflow GitHub Actions :
+- `.github/workflows/ci-cd.yml`
 
-🔐 Sécurité
-- Secrets gérés via Kubernetes Secrets
-- Conteneurs exécutés en non‑root
-- NetworkPolicies restrictives
-- Images minimales (slim/alpine)
-- Aucun secret dans Git
-- Scan des images dans la CI
+Secrets CI attendus :
+- `KUBE_CONFIG_DATA` : kubeconfig encodé en base64
+- `REDIS_PASSWORD` : mot de passe Redis injecté au déploiement
+- `DEPLOY_ENABLED` : mettre `true` pour autoriser le job de déploiement (sinon il est ignoré, actuellement a false)
 
-🧩 Résilience
-- Redis persistant via PVC
-- Redéploiement automatique des pods
-- Backend et frontend répliqués
-- Probes pour détecter les pannes
-- Infrastructure reproductible via Terraform + Ansible
+### Ajouter les GitHub Secrets
+1. Ouvrir le repo GitHub -> `Settings` -> `Secrets and variables` -> `Actions`.
+2. Cliquer `New repository secret` et ajouter :
+	 - `REDIS_PASSWORD`
+	 - `KUBE_CONFIG_DATA`
 
-📝 Auteurs
-Projet réalisé par :
+Pour générer `KUBE_CONFIG_DATA` :
+- Linux/macOS :
+	```bash
+	base64 -w 0 ~/.kube/config
+	```
+- PowerShell (Windows) :
+	```powershell
+	[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME/.kube/config"))
+	```
+
+Colle la sortie base64 complète dans la valeur du secret `KUBE_CONFIG_DATA`.
+
+Notes :
+- Le job `deploy-k8s-test` s'exécute seulement sur `main` si `DEPLOY_ENABLED=true` et si les secrets de déploiement existent.
+- 100% en cluster local kind, et ca utilise plutôt Terraform/Ansible pour le déploiement local.
+- Sans self-hosted runner accessible au cluster, la partie deploy CI/CD est volontairement ignorée (skipped) pour éviter un pipeline en échec a cause du problem de runner.
+
+## Observabilité
+Manifests Prometheus + Grafana :
+- `pixel-war/k8s/observability/06-observability.yaml`
+
+Dashboard Grafana inclus :
+- Pixel modifies (total)
+- API up targets
+- Pixel updates / min
+
+## Prochaines étapes
+- Terraform + Ansible (provisioning/configuration infra)
+
+
+## Documentation détaillée
+- Déploiement K8s, tests et observabilité : [pixel-war/k8s/README.md](pixel-war/k8s/README.md)
+- IaC Terraform/Ansible : [pixel-war/infra/README.md](pixel-war/infra/README.md)
+
+## Auteurs
 - Yvan Youmbi
 - Frédéric Onana
 
-Dans le cadre du module DevOps – ISIMA 2026.
+Module DevOps – ISIMA 2026.
