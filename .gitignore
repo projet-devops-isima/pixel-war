@@ -2,10 +2,6 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-coverage.xml
 
 # Ruff cache
 .ruff_cache/
@@ -14,31 +10,16 @@ coverage.xml
 .venv/
 venv/
 
-# Environment files
-.env
-.env.*
-!.env.example
-
 # Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
-*.tfvars
-*.tfvars.json
-crash.log
-override.tf
-override.tf.json
-*_override.tf
-*_override.tf.json
-
-# GitHub Actions self-hosted runner (local install)
-actions-runner/
-
-# Generic logs
-*.log
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
-.idea/
+
+# GitHub Actions self-hosted runner
+actions-runner/
+actions-runner-*/
