@@ -1,5 +1,6 @@
 import importlib
 import sys
+from pathlib import Path
 
 
 class FakeRedis:
@@ -20,6 +21,11 @@ class FakeRedis:
 
 
 def load_backend_module(monkeypatch):
+    repo_root = Path(__file__).resolve().parents[2]
+    repo_root_str = str(repo_root)
+    if repo_root_str not in sys.path:
+        sys.path.insert(0, repo_root_str)
+
     if "backend.main" in sys.modules:
         return sys.modules["backend.main"]
 
