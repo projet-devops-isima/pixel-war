@@ -1,6 +1,6 @@
 locals {
-  root_dir        = abspath("${path.module}/../..")
-  kind_config     = abspath("${path.module}/${var.kind_config_path}")
+  root_dir    = abspath("${path.module}/../..")
+  kind_config = abspath("${path.module}/${var.kind_config_path}")
 }
 
 resource "null_resource" "kind_cluster" {
