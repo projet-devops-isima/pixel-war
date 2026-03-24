@@ -14,6 +14,7 @@ env:
   REGISTRY: ghcr.io
   IMAGE_BACKEND: ghcr.io/${{ github.repository_owner }}/pixelwar-backend
   IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/pixelwar-frontend
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.63.0
 
 jobs:
   lint-and-tests:
@@ -92,7 +93,7 @@ jobs:
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:latest image \
+            $TRIVY_IMAGE image \
             --severity HIGH,CRITICAL \
             --ignore-unfixed \
             --exit-code 1 \
@@ -102,7 +103,7 @@ jobs:
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:latest image \
+            $TRIVY_IMAGE image \
             --severity HIGH,CRITICAL \
             --ignore-unfixed \
             --exit-code 1 \
