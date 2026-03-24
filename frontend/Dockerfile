@@ -13,6 +13,9 @@ RUN npm run build
 # ---- Runtime stage ----
 FROM nginx:stable-alpine
 
+# apply latest Alpine security patches in the image (zlib/libexpat CVEs)
+RUN apk upgrade --no-cache
+
 # create cache dir and set ownership to nginx user (101)
 RUN mkdir -p /var/cache/nginx/client_temp \
     && chown -R 101:101 /var/cache/nginx
