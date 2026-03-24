@@ -172,14 +172,14 @@ jobs:
           terraform_wrapper: false
 
       - name: Validate required secret
-        shell: pwsh
+        shell: powershell
         run: |
           if ([string]::IsNullOrWhiteSpace("${{ secrets.REDIS_PASSWORD }}")) {
             throw "Missing required secret REDIS_PASSWORD"
           }
 
       - name: Cluster tooling precheck
-        shell: pwsh
+        shell: powershell
         run: |
           terraform version
           kind version
@@ -187,12 +187,12 @@ jobs:
 
       - name: Terraform init
         working-directory: infra/terraform
-        shell: pwsh
+        shell: powershell
         run: terraform init -input=false -backend=false
 
       - name: Terraform apply
         working-directory: infra/terraform
-        shell: pwsh
+        shell: powershell
         run: terraform apply -auto-approve -input=false -var "redis_password=${{ secrets.REDIS_PASSWORD }}"
 
   build-scan-push:
@@ -274,22 +274,22 @@ jobs:
           version: v1.30.0
 
       - name: Check local cluster access
-        shell: pwsh
+        shell: powershell
         run: |
           kubectl version --client
           kubectl config current-context
           kubectl get nodes
 
       - name: Ensure namespace
-        shell: pwsh
+        shell: powershell
         run: kubectl apply -f k8s/00-namespace.yaml
 
       - name: Create or update secret
-        shell: pwsh
+        shell: powershell
         run: kubectl create secret generic pixelwar-secrets -n pixelwar --from-literal=redis_password="${{ secrets.REDIS_PASSWORD }}" --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply app and observability manifests
-        shell: pwsh
+        shell: powershell
         run: |
           kubectl apply -f k8s/01-redis-headless.yaml
           kubectl apply -f k8s/01-redis-statefulset.yaml
@@ -300,13 +300,13 @@ jobs:
           kubectl apply -f k8s/observability/06-observability.yaml
 
       - name: Set deployed images
-        shell: pwsh
+        shell: powershell
         run: |
           kubectl set image deployment/pixelwar-backend backend=${{ needs.build-scan-push.outputs.backend_image }} -n pixelwar
           kubectl set image deployment/pixelwar-frontend frontend=${{ needs.build-scan-push.outputs.frontend_image }} -n pixelwar
 
       - name: Wait for rollout
-        shell: pwsh
+        shell: powershell
         run: |
           kubectl rollout status deployment/pixelwar-backend -n pixelwar --timeout=240s
           kubectl rollout status deployment/pixelwar-frontend -n pixelwar --timeout=240s
