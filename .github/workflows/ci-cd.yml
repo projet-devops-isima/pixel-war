@@ -2,9 +2,9 @@ name: Pixel War CI/CD
 
 on:
   pull_request:
-    branches: ["**"]
+    branches: ["yvan"]
   push:
-    branches: ["main"]
+    branches: ["yvan"]
 
 permissions:
   contents: read
