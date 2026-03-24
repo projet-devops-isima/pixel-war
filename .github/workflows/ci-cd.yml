@@ -120,7 +120,7 @@ jobs:
   deploy-k8s-test:
     runs-on: ubuntu-latest
     needs: build-scan-push
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.DEPLOY_ENABLED == 'true' && secrets.KUBE_CONFIG_DATA != '' && secrets.REDIS_PASSWORD != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature2'
     environment: test
     defaults:
       run:
@@ -129,20 +129,39 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate deploy inputs
+        id: gate
+        shell: bash
+        env:
+          DEPLOY_ENABLED: ${{ secrets.DEPLOY_ENABLED }}
+          KUBE_CONFIG_DATA: ${{ secrets.KUBE_CONFIG_DATA }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+        run: |
+          if [[ "${DEPLOY_ENABLED}" == "true" && -n "${KUBE_CONFIG_DATA}" && -n "${REDIS_PASSWORD}" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Deploy skipped: set DEPLOY_ENABLED=true and provide KUBE_CONFIG_DATA + REDIS_PASSWORD"
+          fi
+
       - name: Set up kubectl
+        if: steps.gate.outputs.deploy == 'true'
         uses: azure/setup-kubectl@v4
         with:
           version: v1.30.0
 
       - name: Configure kubeconfig
+        if: steps.gate.outputs.deploy == 'true'
         run: |
           mkdir -p "$HOME/.kube"
           echo "${{ secrets.KUBE_CONFIG_DATA }}" | base64 -d > "$HOME/.kube/config"
 
       - name: Ensure namespace
+        if: steps.gate.outputs.deploy == 'true'
         run: kubectl apply -f k8s/00-namespace.yaml
 
       - name: Create or update secret
+        if: steps.gate.outputs.deploy == 'true'
         run: |
           kubectl create secret generic pixelwar-secrets \
             -n pixelwar \
@@ -150,6 +169,7 @@ jobs:
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply app and observability manifests
+        if: steps.gate.outputs.deploy == 'true'
         run: |
           kubectl apply -f k8s/01-redis-headless.yaml
           kubectl apply -f k8s/01-redis-statefulset.yaml
@@ -160,6 +180,7 @@ jobs:
           kubectl apply -f k8s/observability/06-observability.yaml
 
       - name: Set deployed images
+        if: steps.gate.outputs.deploy == 'true'
         run: |
           kubectl set image deployment/pixelwar-backend \
             backend=${{ needs.build-scan-push.outputs.backend_image }} -n pixelwar
@@ -167,6 +188,7 @@ jobs:
             frontend=${{ needs.build-scan-push.outputs.frontend_image }} -n pixelwar
 
       - name: Wait for rollout
+        if: steps.gate.outputs.deploy == 'true'
         run: |
           kubectl rollout status deployment/pixelwar-backend -n pixelwar --timeout=240s
           kubectl rollout status deployment/pixelwar-frontend -n pixelwar --timeout=240s
