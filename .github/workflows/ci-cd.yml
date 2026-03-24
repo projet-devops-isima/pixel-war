@@ -5,6 +5,18 @@ on:
     branches: ["**"]
   push:
     branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      apply_iac:
+        description: "Run Terraform apply on self-hosted runner"
+        required: true
+        default: false
+        type: boolean
+      target_ref:
+        description: "Git ref to deploy/apply (branch, tag or SHA)"
+        required: true
+        default: "main"
+        type: string
 
 permissions:
   contents: read
@@ -18,6 +30,7 @@ env:
 
 jobs:
   lint-and-tests:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -60,9 +73,132 @@ jobs:
         run: CI=true npm run build
         working-directory: frontend
 
-  build-scan-push:
+  iac-validate:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    needs: lint-and-tests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Terraform init (no backend)
+        working-directory: infra/terraform
+        run: terraform init -backend=false
+
+      - name: Terraform validate
+        working-directory: infra/terraform
+        run: terraform validate
+
+      - name: Set up Python for Ansible syntax check
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Ansible
+        run: python -m pip install --upgrade pip ansible-core
+
+      - name: Ansible playbook syntax check
+        working-directory: infra/ansible
+        run: ansible-playbook --syntax-check -i inventory.ini playbook.yml
+
+  iac-plan:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: iac-validate
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform init (no backend)
+        working-directory: infra/terraform
+        run: terraform init -backend=false
+
+      - name: Terraform plan (detect changes)
+        id: plan
+        working-directory: infra/terraform
+        shell: bash
+        env:
+          TF_REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+        run: |
+          REDIS_PASSWORD="${TF_REDIS_PASSWORD:-ci_dummy_password}"
+          set +e
+          terraform plan -input=false -lock=false -detailed-exitcode -var "redis_password=${REDIS_PASSWORD}" -out=tfplan
+          PLAN_EXIT=$?
+          set -e
+
+          if [[ $PLAN_EXIT -eq 0 ]]; then
+            echo "changes=false" >> "$GITHUB_OUTPUT"
+          elif [[ $PLAN_EXIT -eq 2 ]]; then
+            echo "changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Terraform plan failed with exit code ${PLAN_EXIT}"
+            exit $PLAN_EXIT
+          fi
+
+      - name: IaC apply request summary
+        if: steps.plan.outputs.changes == 'true'
+        run: |
+          echo "## IaC changes detected" >> "$GITHUB_STEP_SUMMARY"
+          echo "Terraform changes require an apply." >> "$GITHUB_STEP_SUMMARY"
+          echo "Run this workflow manually with apply_iac=true to execute Terraform apply on the self-hosted runner." >> "$GITHUB_STEP_SUMMARY"
+
+  iac-apply:
+    if: github.event_name == 'workflow_dispatch' && inputs.apply_iac == true
+    runs-on: [self-hosted, Windows, X64, k8s-local]
+    environment: iac-apply
+    steps:
+      - name: Checkout selected ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_ref }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Validate required secret
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.REDIS_PASSWORD }}")) {
+            throw "Missing required secret REDIS_PASSWORD"
+          }
+
+      - name: Cluster tooling precheck
+        shell: pwsh
+        run: |
+          terraform version
+          kind version
+          kubectl version --client
+
+      - name: Terraform init
+        working-directory: infra/terraform
+        shell: pwsh
+        run: terraform init -input=false -backend=false
+
+      - name: Terraform apply
+        working-directory: infra/terraform
+        shell: pwsh
+        run: terraform apply -auto-approve -input=false -var "redis_password=${{ secrets.REDIS_PASSWORD }}"
+
+  build-scan-push:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: [lint-and-tests, iac-validate, iac-plan]
     outputs:
       backend_image: ${{ steps.meta.outputs.backend_image }}
       frontend_image: ${{ steps.meta.outputs.frontend_image }}
@@ -124,7 +260,7 @@ jobs:
           echo "frontend_image=$IMAGE_FRONTEND:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
   deploy-k8s-test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, k8s-local, fred]
     needs: build-scan-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: test
@@ -132,47 +268,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate deploy inputs
-        id: gate
-        shell: bash
-        env:
-          DEPLOY_ENABLED: ${{ secrets.DEPLOY_ENABLED }}
-          KUBE_CONFIG_DATA: ${{ secrets.KUBE_CONFIG_DATA }}
-          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
-        run: |
-          if [[ "${DEPLOY_ENABLED}" == "true" && -n "${KUBE_CONFIG_DATA}" && -n "${REDIS_PASSWORD}" ]]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "Deploy skipped: set DEPLOY_ENABLED=true and provide KUBE_CONFIG_DATA + REDIS_PASSWORD"
-          fi
-
       - name: Set up kubectl
-        if: steps.gate.outputs.deploy == 'true'
         uses: azure/setup-kubectl@v4
         with:
           version: v1.30.0
 
-      - name: Configure kubeconfig
-        if: steps.gate.outputs.deploy == 'true'
+      - name: Check local cluster access
+        shell: pwsh
         run: |
-          mkdir -p "$HOME/.kube"
-          echo "${{ secrets.KUBE_CONFIG_DATA }}" | base64 -d > "$HOME/.kube/config"
+          kubectl version --client
+          kubectl config current-context
+          kubectl get nodes
 
       - name: Ensure namespace
-        if: steps.gate.outputs.deploy == 'true'
+        shell: pwsh
         run: kubectl apply -f k8s/00-namespace.yaml
 
       - name: Create or update secret
-        if: steps.gate.outputs.deploy == 'true'
-        run: |
-          kubectl create secret generic pixelwar-secrets \
-            -n pixelwar \
-            --from-literal=redis_password="${{ secrets.REDIS_PASSWORD }}" \
-            --dry-run=client -o yaml | kubectl apply -f -
+        shell: pwsh
+        run: kubectl create secret generic pixelwar-secrets -n pixelwar --from-literal=redis_password="${{ secrets.REDIS_PASSWORD }}" --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply app and observability manifests
-        if: steps.gate.outputs.deploy == 'true'
+        shell: pwsh
         run: |
           kubectl apply -f k8s/01-redis-headless.yaml
           kubectl apply -f k8s/01-redis-statefulset.yaml
@@ -183,15 +300,13 @@ jobs:
           kubectl apply -f k8s/observability/06-observability.yaml
 
       - name: Set deployed images
-        if: steps.gate.outputs.deploy == 'true'
+        shell: pwsh
         run: |
-          kubectl set image deployment/pixelwar-backend \
-            backend=${{ needs.build-scan-push.outputs.backend_image }} -n pixelwar
-          kubectl set image deployment/pixelwar-frontend \
-            frontend=${{ needs.build-scan-push.outputs.frontend_image }} -n pixelwar
+          kubectl set image deployment/pixelwar-backend backend=${{ needs.build-scan-push.outputs.backend_image }} -n pixelwar
+          kubectl set image deployment/pixelwar-frontend frontend=${{ needs.build-scan-push.outputs.frontend_image }} -n pixelwar
 
       - name: Wait for rollout
-        if: steps.gate.outputs.deploy == 'true'
+        shell: pwsh
         run: |
           kubectl rollout status deployment/pixelwar-backend -n pixelwar --timeout=240s
           kubectl rollout status deployment/pixelwar-frontend -n pixelwar --timeout=240s
