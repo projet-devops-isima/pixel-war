@@ -58,7 +58,7 @@ Secrets CI attendus :
 	 - `REDIS_PASSWORD`
 
 Notes importantes :
-- Le job `deploy-k8s-test` s'exécute sur push vers `main` et doit tourner sur un self-hosted runner local Windows avec les labels `self-hosted`, `Windows`, `X64`, `k8s-local`, `fred`.
+- Le job `deploy-k8s-test` s'exécute sur push vers `main` et doit tourner sur un self-hosted runner local Windows avec les labels `self-hosted`, `Windows`, `X64`, `k8s-local`.
 - Le workflow installe automatiquement le contrôleur Ingress NGINX s'il n'est pas déjà présent sur le cluster.
 - Si aucun runner local compatible n'est online, le job de déploiement reste en attente.
 - Le job `iac-apply` ne se lance pas automatiquement : il faut un lancement manuel (`workflow_dispatch`) avec `apply_iac=true`.
@@ -73,8 +73,47 @@ Dashboard Grafana inclus :
 - API up targets
 - Pixel updates / min
 
+## Accès local (port-forward)
+Après un déploiement Kubernetes local, utiliser ces commandes pour accéder à l'application et aux métriques.
+
+### 1) Pixel War (Ingress)
+Dans un terminal dédié :
+```powershell
+kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
+```
+Puis ouvrir :
+- http://pixelwar.local:8080
+
+Sous Windows, vérifier le fichier hosts :
+`C:\Windows\System32\drivers\etc\hosts`
+
+Entrée attendue :
+`127.0.0.1 pixelwar.local`
+
+### 2) Prometheus (métriques brutes)
+Dans un second terminal :
+```powershell
+kubectl -n monitoring port-forward svc/prometheus 9090:9090
+```
+Puis ouvrir :
+- http://127.0.0.1:9090
+
+### 3) Grafana (dashboard)
+Dans un troisième terminal :
+```powershell
+kubectl -n monitoring port-forward svc/grafana 3000:3000
+```
+Puis ouvrir :
+- http://127.0.0.1:3000
+
+Identifiants par défaut Grafana (si non modifiés) :
+- user : admin
+- password : admin
+
 ## Prochaines étapes
 - Terraform + Ansible (provisioning/configuration infra)
+
+l'application est disponible sur http://pixelwar.local:8080 si le hosts Windows contient 127.0.0.1 pixelwar.local après la pipeline.
 
 
 ## Documentation détaillée
