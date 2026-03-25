@@ -50,32 +50,19 @@ Workflow GitHub Actions :
 - `.github/workflows/ci-cd.yml`
 
 Secrets CI attendus :
-- `KUBE_CONFIG_DATA` : kubeconfig encodé en base64
 - `REDIS_PASSWORD` : mot de passe Redis injecté au déploiement
-- `DEPLOY_ENABLED` : mettre `true` pour autoriser le job de déploiement (sinon il est ignoré, actuellement a false)
 
 ### Ajouter les GitHub Secrets
 1. Ouvrir le repo GitHub -> `Settings` -> `Secrets and variables` -> `Actions`.
 2. Cliquer `New repository secret` et ajouter :
 	 - `REDIS_PASSWORD`
-	 - `KUBE_CONFIG_DATA`
 
-Pour générer `KUBE_CONFIG_DATA` :
-- Linux/macOS :
-	```bash
-	base64 -w 0 ~/.kube/config
-	```
-- PowerShell (Windows) :
-	```powershell
-	[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME/.kube/config"))
-	```
-
-Colle la sortie base64 complète dans la valeur du secret `KUBE_CONFIG_DATA`.
-
-Notes :
-- Le job `deploy-k8s-test` s'exécute seulement sur `main` si `DEPLOY_ENABLED=true` et si les secrets de déploiement existent.
-- 100% en cluster local kind, et ca utilise plutôt Terraform/Ansible pour le déploiement local.
-- Sans self-hosted runner accessible au cluster, la partie deploy CI/CD est volontairement ignorée (skipped) pour éviter un pipeline en échec a cause du problem de runner.
+Notes importantes :
+- Le job `deploy-k8s-test` s'exécute sur push vers `main` et doit tourner sur un self-hosted runner local Windows avec les labels `self-hosted`, `Windows`, `X64`, `k8s-local`, `fred`.
+- Le workflow installe automatiquement le contrôleur Ingress NGINX s'il n'est pas déjà présent sur le cluster.
+- Si aucun runner local compatible n'est online, le job de déploiement reste en attente.
+- Le job `iac-apply` ne se lance pas automatiquement : il faut un lancement manuel (`workflow_dispatch`) avec `apply_iac=true`.
+- Projet local-first : le déploiement cible un cluster kind local (pas de cloud provider obligatoire).
 
 ## Observabilité
 Manifests Prometheus + Grafana :

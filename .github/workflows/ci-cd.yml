@@ -280,6 +280,15 @@ jobs:
           kubectl config current-context
           kubectl get nodes
 
+      - name: Ensure ingress-nginx controller
+        shell: powershell
+        run: |
+          $ingressNs = kubectl get ns ingress-nginx --ignore-not-found
+          if (-not $ingressNs) {
+            kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+          }
+          kubectl wait --namespace ingress-nginx --for=condition=available deploy/ingress-nginx-controller --timeout=300s
+
       - name: Ensure namespace
         shell: powershell
         run: kubectl apply -f k8s/00-namespace.yaml

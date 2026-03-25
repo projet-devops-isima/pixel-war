@@ -11,6 +11,8 @@
   ```
   (le service `ingress-nginx-controller` doit être présent en port 80)
 
+Note CI/CD : le job `deploy-k8s-test` installe automatiquement ce contrôleur s'il est absent.
+
 ## Préparer les images locales (workflow validé)
 Depuis `pixel-war/` :
 ```bash
@@ -37,17 +39,22 @@ kubectl apply -f observability/06-observability.yaml
 ```bash
 # choisir un port libre local, ex : 8090 (changez si occupé)
 kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8090:80
-# ajouter dans /etc/hosts (et sous Windows hosts) :
+# ajouter dans /etc/hosts (Linux/macOS) ou hosts (Windows) :
 127.0.0.1 pixelwar.local
 # test API
 curl -H "Host: pixelwar.local" http://127.0.0.1:8090/api/grid
 ```
 Ouvrir dans le navigateur : `http://pixelwar.local:8090/`
 
+Sous Windows, le port-forward est généralement nécessaire pour exposer Ingress depuis kind vers le navigateur local.
+
 PowerShell (Windows) :
 ```powershell
 Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8090/api/grid" -Headers @{ Host = "pixelwar.local" }
 ```
+
+Fichier hosts Windows :
+`C:\Windows\System32\drivers\etc\hosts`
 
 ## Tests de validation
 1. Pods Ready
